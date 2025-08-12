@@ -1,0 +1,79 @@
+﻿version: "3.9"
+services:
+  zookeeper:
+    image: confluentinc/cp-zookeeper:7.6.0
+    environment: { ZOOKEEPER_CLIENT_PORT: 2181 }
+    networks: [shop-net]
+
+  kafka:
+    image: confluentinc/cp-kafka:7.6.0
+    depends_on: [zookeeper]
+    environment:
+      KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+      # 如果需要从宿主机(localhost)连Kafka，建议用双监听配置：
+      KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:9092,PLAINTEXT_INTERNAL://0.0.0.0:29092
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://localhost:9092,PLAINTEXT_INTERNAL://kafka:29092
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT_INTERNAL
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+    ports: ["9092:9092"]
+    networks: [shop-net]
+
+  mysql:
+    image: mysql:8
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root}
+      MYSQL_DATABASE: shop_sql
+    ports: ["3306:3306"]
+    volumes: ["./infra/mysql:/docker-entrypoint-initdb.d"]
+    networks: [shop-net]
+
+  mongodb:
+    image: mongo:6
+    ports: ["27017:27017"]
+    volumes: ["./infra/mongodb:/docker-entrypoint-initdb.d"]
+    networks: [shop-net]
+
+  cassandra:
+    image: cassandra:4
+    ports: ["9042:9042"]
+    networks: [shop-net]
+
+  # === Services (子项目准备好后再取消注释) ===
+  # account-service:
+  #   build: ./account-service
+  #   depends_on: [mysql, kafka]
+  #   environment: { SPRING_PROFILES_ACTIVE: docker }
+  #   ports: ["8081:8081"]
+  #   networks: [shop-net]
+  #
+  # auth-server:
+  #   build: ./auth-server
+  #   depends_on: [account-service]
+  #   environment: { SPRING_PROFILES_ACTIVE: docker }
+  #   ports: ["8080:8080"]
+  #   networks: [shop-net]
+  #
+  # item-service:
+  #   build: ./item-service
+  #   depends_on: [mysql, kafka]
+  #   environment: { SPRING_PROFILES_ACTIVE: docker }
+  #   ports: ["8082:8082"]
+  #   networks: [shop-net]
+  #
+  # order-service:
+  #   build: ./order-service
+  #   depends_on: [mongodb, kafka, item-service, auth-server]
+  #   environment: { SPRING_PROFILES_ACTIVE: docker }
+  #   ports: ["8083:8083"]
+  #   networks: [shop-net]
+  #
+  # payment-service:
+  #   build: ./payment-service
+  #   depends_on: [cassandra, kafka, order-service]
+  #   environment: { SPRING_PROFILES_ACTIVE: docker }
+  #   ports: ["8084:8084"]
+  #   networks: [shop-net]
+
+networks:
+  shop-net:
+    driver: bridge
